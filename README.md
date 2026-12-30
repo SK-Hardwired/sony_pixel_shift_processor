@@ -1,33 +1,59 @@
-# Sony Pixel Shift Processor - assembly of PSMS RAW files from Sony ILCE-7RM3 (A7RM3)
-Own rough implementation of processing (assemble) sony pixel-shift RAW files
+# Sony Pixel Shift Processor
 
-**There are 2 experimental Win64 builds:**
+> **Status: archived.** This repository is read-only and no longer maintained.
+> Kept as-is for reference. For real work use:
+> - [make_arq](https://github.com/agriggio/make_arq) — builds a pseudo-ARQ file from 4/16 ARW,
+>   which can be opened by RawTherapee / ART;
+> - [PixelShift2DNG](https://fastrawviewer.com/PixelShift2DNG) (LibRaw) — converts Sony/Pentax
+>   pixel-shift shots to DNG (with motion correction);
+> - Sony Imaging Edge Desktop.
+> Prepared for archival with Hermes Agent.
 
-**OpenCV-based, 50 mb size (16 bit TIFF export)**
+Own rough implementation of Sony Pixel Shift Multi Shooting (PSMS) processing: assembles 4 RAW
+files (tested on ILCE-7RM3) into one 16-bit TIFF.
 
-**PIL-based, ~25 mb size (8 bit TIFF exrpot only)**
+## Requirements
 
-**Grab here - https://drive.google.com/open?id=12B7M-CB-NoO0EIPNVZpPE0AaLKCeaSv8**
+- Python 3.9+ (64-bit)
+- `rawpy` (extract Bayer image and camera data from RAW)
+- `numpy`, `opencv-python` (processing and 16-bit TIFF output)
+- `tkinter` (standard library, only for the file-open dialog)
 
-Usage:
+Install:
 
-1) Start script
-2) When fileopen dialog appear, select FIRST RAW file in batch of 4 files series to be processed.
-3) Wait
-4) See the processed 16-bit TIFF file (with name of first RAW file + PSMS suffix) in the same folder as RAW files
+```bash
+pip install -r requirements.txt
+```
 
-Limitations:
-1) No lens correction made
-2) No subpixel edge smoothing filtering
-3) ARQ input not supported yet
+## Usage
 
-TO DO (in future may be):
-1) Replace opencv module with less space consuming (to make more compact executables)
-2) Copy EXIF from RAW to TIFF
-3) Add support of ARQ input files (when rawpy and it's libraries will support it and API released)
-4) Make Windows single-file executable
+```bash
+python sony_pixel_shift.py [first_RAW_of_series.ARW]
+```
 
-Requires:
-- Python 2.7.x (64 bit!)
-- Rawpy module (to extract bayer image and camera data from shot)
-- OpenCV-python module (to process image and save to 16-bit TIFF)
+- Without argument a file dialog is shown — select the FIRST RAW file of a 4-file series.
+- With an argument (the first file of the series) the script runs without GUI.
+- The next 3 `.ARW` files are taken in sorted order from the same folder; the series must contain
+  4 consecutive files.
+- Result: `<first_file_stem>_PSMS.tiff` — 16-bit RGB TIFF in the same folder.
+
+## How it works
+
+1. `rawpy` decodes the 4 Bayer frames; 1-pixel sensor offsets are compensated with `np.roll`
+   (Bayer data and colour map of each frame are shifted relative to the first frame).
+2. Per-pixel colour samples from all 4 frames are merged into R, G, B channels; the two green
+   samples are averaged (`median` of two arrays is their mean).
+3. Black level subtraction / exposure scaling / camera white balance, gamma 1.8, unsharp mask,
+   saturation boost and 16-bit stretch are applied; the result is saved as 16-bit TIFF via OpenCV.
+
+## Limitations
+
+- No lens correction, no subpixel edge smoothing filtering.
+- ARQ input is not supported (see alternatives above).
+- TIFF is written uncompressed and without EXIF metadata.
+- Only tested on ILCE-7RM3 PSMS 4-shot series (not on 16-shot series of newer cameras).
+- `np.roll` wraps the image edges (1-pixel border may contain wrapped data).
+
+## License
+
+This is free and unencumbered software released into the public domain — see [LICENSE](LICENSE) (Unlicense).
